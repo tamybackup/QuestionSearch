@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">搜题助手</string>
+    <string name="channel_name">本地搜题服务</string>
+    <string name="notification_text">搜题助手正在运行，所有识别均在本地完成</string>
+</resources>

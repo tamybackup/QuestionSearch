@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 圆形放大镜图标，白底蓝圈 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20,9A11,11 0,1 0,20 31A11,11 0,1 0,20 9M20,13A7,7 0,1 1,20 27A7,7 0,1 1,20 13" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28.5,26.5L38,36L35,39L25.5,29.5Z" />
+</vector>
