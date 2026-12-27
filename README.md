@@ -53,7 +53,6 @@
 - Debug：`app/build/outputs/apk/debug/app-debug.apk`
 - Release：`app/build/outputs/apk/release/app-release.apk`
 
-> ⚠️ 正式签名密钥 `app/questionsearch.jks` 已加入 `.gitignore`，**不会**上传到仓库。请务必自行备份该文件，后续更新必须使用同一密钥签名，否则用户无法覆盖安装。
 
 ---
 
