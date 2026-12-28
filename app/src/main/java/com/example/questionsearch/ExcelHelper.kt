@@ -100,6 +100,7 @@ object ExcelHelper {
                 return@forEach
             }
             questions += Question(
+                bankId = 0,
                 questionType = value(row, column("题型")).ifBlank { "单选题" },
                 question = questionText,
                 optionA = value(row, column("选项A")),

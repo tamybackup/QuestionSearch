@@ -8,4 +8,6 @@
     <color name="page_background">#F5F7FB</color>
     <color name="white">#FFFFFF</color>
     <color name="green">#15803D</color>
+    <color name="tab_unselected">#9AA3B2</color>
+    <color name="divider">#E8EDF4</color>
 </resources>

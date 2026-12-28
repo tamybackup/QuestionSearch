@@ -15,12 +15,18 @@ interface AnswerSearchEngine {
 
 class LocalQuestionMatcher(context: Context) : AnswerSearchEngine {
     private val dao = AppDatabase.get(context).questionDao()
+    private val bankDao = AppDatabase.get(context).questionBankDao()
 
     override suspend fun search(recognizedText: String): List<SearchResult> = withContext(Dispatchers.Default) {
         val normalizedScreen = TextNormalizer.normalize(recognizedText)
         if (normalizedScreen.length < 4) return@withContext emptyList()
 
-        dao.getAll().mapNotNull { question ->
+        // 跨所有「启用」题库一起匹配；没有启用题库时不返回结果。
+        val enabledIds = bankDao.getEnabled().map { it.id }
+        if (enabledIds.isEmpty()) return@withContext emptyList()
+        val questions = dao.getByBankIds(enabledIds)
+
+        questions.mapNotNull { question ->
             val target = question.normalizedQuestion
             if (target.length < 4) return@mapNotNull null
             val score = similarity(normalizedScreen, target)

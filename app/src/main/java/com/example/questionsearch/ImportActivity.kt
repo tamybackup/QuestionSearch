@@ -16,7 +16,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ImportActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_BANK_ID = "bank_id"
+        const val EXTRA_BANK_NAME = "bank_name"
+    }
+
     private val dao by lazy { AppDatabase.get(this).questionDao() }
+    private var bankId: Long = -1
+    private var bankName: String = ""
     private var pendingPreview: ExcelHelper.ImportPreview? = null
 
     private lateinit var buttonChoose: MaterialButton
@@ -41,6 +48,9 @@ class ImportActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_import)
 
+        bankId = intent.getLongExtra(EXTRA_BANK_ID, -1)
+        bankName = intent.getStringExtra(EXTRA_BANK_NAME) ?: ""
+
         buttonChoose = findViewById(R.id.buttonChoose)
         buttonConfirm = findViewById(R.id.buttonConfirm)
         buttonTemplate = findViewById(R.id.buttonTemplate)
@@ -63,6 +73,10 @@ class ImportActivity : AppCompatActivity() {
         }
         buttonConfirm.setOnClickListener { confirmImport() }
         buttonClear.setOnClickListener { confirmClear() }
+
+        if (bankName.isNotEmpty()) {
+            findViewById<TextView>(R.id.textPreviewTitle).text = "导入到：$bankName"
+        }
         renderPreview(null)
     }
 
@@ -142,18 +156,24 @@ class ImportActivity : AppCompatActivity() {
 
     private fun confirmImport() {
         val preview = pendingPreview ?: return
+        if (bankId < 0) {
+            Toast.makeText(this, "未指定题库，请返回重新操作", Toast.LENGTH_SHORT).show()
+            return
+        }
         setBusy(true)
         lifecycleScope.launch {
             try {
-                val inserted = withContext(Dispatchers.IO) { dao.insertAll(preview.questions) }
+                val inserted = withContext(Dispatchers.IO) {
+                    dao.insertAll(preview.questions.map { it.copy(bankId = bankId) })
+                }
                 val successCount = inserted.count { it != -1L }
                 val databaseDuplicates = inserted.size - successCount
                 textSummary.text = "导入完成：新增 $successCount 道题；本地已有重复题 $databaseDuplicates 道，已自动跳过。"
                 textFileName.text = "导入完成"
                 pendingPreview = null
                 previewContainer.removeAllViews()
-                findViewById<TextView>(R.id.textPreviewTitle).text = "题目预览"
-                Toast.makeText(this@ImportActivity, "成功导入 $successCount 道题", Toast.LENGTH_LONG).show()
+                findViewById<TextView>(R.id.textPreviewTitle).text = if (bankName.isNotEmpty()) "导入到：$bankName" else "题目预览"
+                Toast.makeText(this@ImportActivity, "成功导入 $successCount 道题到「$bankName」", Toast.LENGTH_LONG).show()
             } catch (error: Exception) {
                 showError("导入失败", error)
             } finally {
@@ -164,15 +184,19 @@ class ImportActivity : AppCompatActivity() {
     }
 
     private fun confirmClear() {
+        if (bankId < 0) {
+            Toast.makeText(this, "未指定题库", Toast.LENGTH_SHORT).show()
+            return
+        }
         AlertDialog.Builder(this)
-            .setTitle("清空本地题库？")
-            .setMessage("此操作会删除本 App 内已导入的全部题目，请先备份 Excel 原文件。")
+            .setTitle("清空题库「$bankName」？")
+            .setMessage("此操作会删除该题库下的全部题目，请先备份 Excel 原文件。")
             .setNegativeButton("取消", null)
             .setPositiveButton("确认清空") { _, _ ->
                 lifecycleScope.launch {
-                    dao.clear()
-                    textSummary.text = "本地题库已清空"
-                    Toast.makeText(this@ImportActivity, "题库已清空", Toast.LENGTH_SHORT).show()
+                    dao.deleteByBankId(bankId)
+                    textSummary.text = "题库「$bankName」已清空"
+                    Toast.makeText(this@ImportActivity, "已清空", Toast.LENGTH_SHORT).show()
                 }
             }.show()
     }
