@@ -234,12 +234,14 @@ class OverlayController(
         }
     }
 
-    /** 同步结果卡片背景透明度到当前值。 */
+    /** 同步结果卡片与输入框背景透明度到当前值。 */
     private fun applyCardAlpha(view: View, alpha: Int) {
         val container = view.findViewById<LinearLayout>(R.id.resultsContainer)
         for (i in 0 until container.childCount) {
             container.getChildAt(i)?.background?.mutate()?.alpha = alpha
         }
+        // 文本搜题输入框背景同样跟随窗口透明度。
+        view.findViewById<EditText>(R.id.inputTextSearch)?.background?.mutate()?.alpha = alpha
     }
 
     /** 配置文本搜题输入框：显示输入框、挂实时搜索监听。可重复调用。 */
