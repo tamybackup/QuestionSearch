@@ -25,7 +25,8 @@ class OverlayController(
     private val windowManager: WindowManager,
     private val onToggleSearch: () -> Unit,
     private val onClose: () -> Unit,
-    private val onTextQuery: (String) -> Unit
+    private val onTextQuery: (String) -> Unit,
+    private val onPauseResume: () -> Unit
 ) {
     private var iconView: View? = null
     private var panelView: View? = null
@@ -34,6 +35,10 @@ class OverlayController(
     private var hasResults = false
     // 文本搜题模式标记：true 时结果窗可聚焦以接收键盘输入。
     private var textMode = false
+    // 是否正在识别/搜索中，用于菜单按钮文案。
+    private var isSearching = false
+    // 当前窗口背景透明度（0-255），用于新渲染的结果卡片同步。
+    private var bgAlpha = 255
 
     private fun dp(value: Int): Int = (value * service.resources.displayMetrics.density).roundToInt()
 
@@ -49,51 +54,58 @@ class OverlayController(
 
     @SuppressLint("ClickableViewAccessibility")
     fun showIcon() {
-        if (iconView != null) return
-        val view = LayoutInflater.from(service).inflate(R.layout.overlay_icon, null)
-        val params = baseParams(dp(66), dp(66)).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = service.resources.displayMetrics.widthPixels - dp(86)
-            y = (service.resources.displayMetrics.heightPixels * 0.62f).toInt()
-        }
-        view.setOnClickListener { onToggleSearch() }
-        view.setOnTouchListener(object : View.OnTouchListener {
-            private var startX = 0
-            private var startY = 0
-            private var downRawX = 0f
-            private var downRawY = 0f
-            private var moved = false
-
-            override fun onTouch(v: View, event: MotionEvent): Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        startX = params.x
-                        startY = params.y
-                        downRawX = event.rawX
-                        downRawY = event.rawY
-                        moved = false
-                        return true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dx = event.rawX - downRawX
-                        val dy = event.rawY - downRawY
-                        if (kotlin.math.abs(dx) > 8 || kotlin.math.abs(dy) > 8) moved = true
-                        params.x = (startX + dx).toInt().coerceIn(0, service.resources.displayMetrics.widthPixels - view.width)
-                        params.y = (startY + dy).toInt().coerceIn(0, service.resources.displayMetrics.heightPixels - view.height)
-                        windowManager.updateViewLayout(view, params)
-                        return true
-                    }
-                    MotionEvent.ACTION_UP -> {
-                        if (!moved) v.performClick()
-                        return true
-                    }
-                }
-                return false
+        if (iconView == null) {
+            val view = LayoutInflater.from(service).inflate(R.layout.overlay_icon, null)
+            val params = baseParams(dp(66), dp(66)).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = service.resources.displayMetrics.widthPixels - dp(86)
+                y = (service.resources.displayMetrics.heightPixels * 0.62f).toInt()
             }
-        })
-        windowManager.addView(view, params)
-        iconView = view
-        iconParams = params
+            view.setOnClickListener { onToggleSearch() }
+            view.setOnTouchListener(object : View.OnTouchListener {
+                private var startX = 0
+                private var startY = 0
+                private var downRawX = 0f
+                private var downRawY = 0f
+                private var moved = false
+
+                override fun onTouch(v: View, event: MotionEvent): Boolean {
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            startX = params.x
+                            startY = params.y
+                            downRawX = event.rawX
+                            downRawY = event.rawY
+                            moved = false
+                            return true
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = event.rawX - downRawX
+                            val dy = event.rawY - downRawY
+                            if (kotlin.math.abs(dx) > 8 || kotlin.math.abs(dy) > 8) moved = true
+                            params.x = (startX + dx).toInt().coerceIn(0, service.resources.displayMetrics.widthPixels - view.width)
+                            params.y = (startY + dy).toInt().coerceIn(0, service.resources.displayMetrics.heightPixels - view.height)
+                            windowManager.updateViewLayout(view, params)
+                            return true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            if (!moved) v.performClick()
+                            return true
+                        }
+                    }
+                    return false
+                }
+            })
+            windowManager.addView(view, params)
+            iconView = view
+            iconParams = params
+        }
+        iconView?.visibility = View.VISIBLE
+    }
+
+    /** 隐藏圆形悬浮按钮（结果窗显示时）。 */
+    fun hideIcon() {
+        iconView?.visibility = View.GONE
     }
 
     fun showPanel() {
@@ -103,9 +115,11 @@ class OverlayController(
             ensureNotFocusable()
             movePanelToBottom()
             panelView?.visibility = View.VISIBLE
+            hideIcon()
             return
         }
         createPanelView()
+        hideIcon()
     }
 
     /** 收起结果窗，只保留悬浮按钮。 */
@@ -116,12 +130,12 @@ class OverlayController(
 
     /** 恢复结果窗。 */
     fun restorePanel() {
-        showIcon()
         if (textMode) {
             // 文本搜题模式恢复时，重新固定到顶部并保持可聚焦，保证输入框与键盘正常。
             showTextSearchPanel()
         } else {
             panelView?.visibility = View.VISIBLE
+            hideIcon()
         }
     }
 
@@ -137,6 +151,7 @@ class OverlayController(
         val view = panelView ?: return
         view.visibility = View.VISIBLE
         setupTextSearchInput(view)
+        hideIcon()
         // 文本搜题需要窗口聚焦才能弹出键盘；首次显示时主动请求焦点并唤起键盘。
         ensureFocusable()
         // 文本搜题模式：窗口固定到屏幕顶部，键盘从底部弹出不会遮挡输入框，也不会压缩窗口。
@@ -178,13 +193,29 @@ class OverlayController(
             y = dp(10)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
         }
-        view.findViewById<Button>(R.id.buttonPause).setOnClickListener { onToggleSearch() }
-        view.findViewById<Button>(R.id.buttonClose).setOnClickListener { onClose() }
-        view.findViewById<Button>(R.id.buttonMinimize).setOnClickListener { minimizePanel() }
+        // 菜单按钮：点击展开/收起菜单面板（暂停/继续、最小化、退出）。
+        view.findViewById<Button>(R.id.buttonMenu).setOnClickListener { toggleMenu(view) }
+        view.findViewById<Button>(R.id.buttonPauseResume).setOnClickListener {
+            view.findViewById<View>(R.id.menuPanel).visibility = View.GONE
+            onPauseResume()
+        }
+        view.findViewById<Button>(R.id.buttonMinimize).setOnClickListener {
+            view.findViewById<View>(R.id.menuPanel).visibility = View.GONE
+            minimizePanel()
+        }
+        view.findViewById<Button>(R.id.buttonClose).setOnClickListener {
+            view.findViewById<View>(R.id.menuPanel).visibility = View.GONE
+            onClose()
+        }
 
         val root = view.findViewById<View>(R.id.resultRoot)
+        // 透明度同时作用于窗口背景与结果卡片背景，字体保持原样。
         view.findViewById<SeekBar>(R.id.seekAlpha).setOnSeekBarChangeListener(
-            simpleSeekBar { progress -> root.alpha = 0.4f + progress / 100f }
+            simpleSeekBar { progress ->
+                bgAlpha = ((0.35f + progress / 60f * 0.65f) * 255).toInt()
+                root.background?.mutate()?.alpha = bgAlpha
+                applyCardAlpha(view, bgAlpha)
+            }
         )
         attachDragAndResize(view)
         windowManager.addView(view, params)
@@ -192,12 +223,29 @@ class OverlayController(
         panelParams = params
     }
 
-    /** 配置文本搜题输入框：显示输入框、隐藏暂停按钮、挂实时搜索监听。可重复调用。 */
+    /** 展开/收起菜单面板，并同步「暂停/继续」文案。 */
+    private fun toggleMenu(view: View) {
+        val panel = view.findViewById<View>(R.id.menuPanel)
+        if (panel.visibility == View.VISIBLE) {
+            panel.visibility = View.GONE
+        } else {
+            view.findViewById<Button>(R.id.buttonPauseResume).text = if (isSearching) "暂停" else "继续"
+            panel.visibility = View.VISIBLE
+        }
+    }
+
+    /** 同步结果卡片背景透明度到当前值。 */
+    private fun applyCardAlpha(view: View, alpha: Int) {
+        val container = view.findViewById<LinearLayout>(R.id.resultsContainer)
+        for (i in 0 until container.childCount) {
+            container.getChildAt(i)?.background?.mutate()?.alpha = alpha
+        }
+    }
+
+    /** 配置文本搜题输入框：显示输入框、挂实时搜索监听。可重复调用。 */
     private fun setupTextSearchInput(view: View) {
         val input = view.findViewById<EditText>(R.id.inputTextSearch)
-        val pauseButton = view.findViewById<Button>(R.id.buttonPause)
         input.visibility = View.VISIBLE
-        pauseButton.visibility = View.GONE
 
         if (input.tag == null) {
             input.tag = "listener-attached"
@@ -357,7 +405,7 @@ class OverlayController(
     }
 
     fun setSearching(searching: Boolean) {
-        panelView?.findViewById<Button>(R.id.buttonPause)?.text = if (searching) "暂停" else "继续"
+        isSearching = searching
         iconView?.findViewById<TextView>(R.id.iconSearch)?.text = if (searching) "识别中" else "搜题"
     }
 
@@ -368,11 +416,22 @@ class OverlayController(
     fun update(status: String, recognizedText: String, results: List<SearchResult>, emptyMessage: String? = null) {
         val view = panelView ?: return
         view.findViewById<TextView>(R.id.textStatus).text = status
-        view.findViewById<TextView>(R.id.textRecognized).text = if (recognizedText.isBlank()) {
-            "请将题目完整显示在屏幕中"
+
+        // 识别内容默认隐藏，是否显示由「关于」页设置决定。
+        val showRecognized = service.getSharedPreferences("settings", 0)
+            .getBoolean("show_recognized_text", false)
+        val recognizedView = view.findViewById<TextView>(R.id.textRecognized)
+        if (showRecognized) {
+            recognizedView.visibility = View.VISIBLE
+            recognizedView.text = if (recognizedText.isBlank()) {
+                "请将题目完整显示在屏幕中"
+            } else {
+                "输入／识别：${recognizedText.replace('\n', ' ').take(180)}"
+            }
         } else {
-            "输入／识别：${recognizedText.replace('\n', ' ').take(180)}"
+            recognizedView.visibility = View.GONE
         }
+
         hasResults = results.isNotEmpty()
         val emptyView = view.findViewById<TextView>(R.id.textEmpty)
         emptyView.visibility = if (hasResults) View.GONE else View.VISIBLE
@@ -380,20 +439,55 @@ class OverlayController(
 
         val container = view.findViewById<LinearLayout>(R.id.resultsContainer)
         container.removeAllViews()
-        results.forEachIndexed { index, result ->
+        results.forEach { result ->
             val item = LayoutInflater.from(service).inflate(R.layout.item_result, container, false)
-            item.findViewById<TextView>(R.id.textResultNumber).text = "结果 ${index + 1} · ${result.question.questionType}"
-            item.findViewById<TextView>(R.id.textAnswer).text = "答案：${result.question.answer}"
-            item.findViewById<TextView>(R.id.textResultQuestion).text = result.question.question
-            item.findViewById<TextView>(R.id.textResultOptions).text = result.question.optionsText()
-            item.findViewById<TextView>(R.id.textResultAnalysis).text = if (result.question.analysis.isBlank()) {
+            val question = result.question
+            item.findViewById<TextView>(R.id.textAnswer).text = "答案：${question.answer}"
+            item.findViewById<TextView>(R.id.textResultQuestion).text = question.question
+            item.findViewById<TextView>(R.id.textResultOptions).text = buildOptionsWithHighlight(question)
+            item.findViewById<TextView>(R.id.textResultAnalysis).text = if (question.analysis.isBlank()) {
                 "解析：暂无"
             } else {
-                "解析：${result.question.analysis}"
+                "解析：${question.analysis}"
             }
             item.findViewById<TextView>(R.id.textScore).text = "匹配度 ${(result.score * 100).toInt()}%"
+            // 结果卡片背景透明度与窗口背景保持一致。
+            item.background?.mutate()?.alpha = bgAlpha
             container.addView(item)
         }
+    }
+
+    /** 生成带高亮的选项文本：与答案一致的选项行标色。 */
+    private fun buildOptionsWithHighlight(question: Question): CharSequence {
+        val answerKeys = question.answer.uppercase().toCharArray()
+            .filter { it in 'A'..'H' }
+            .map { it - 'A' }
+        val values = listOf(
+            question.optionA, question.optionB, question.optionC, question.optionD,
+            question.optionE, question.optionF, question.optionG, question.optionH
+        )
+        val highlightColor = service.getColor(R.color.overlay_highlight)
+        val normalColor = service.getColor(R.color.overlay_text_secondary)
+        val sb = android.text.SpannableStringBuilder()
+        values.forEachIndexed { index, value ->
+            if (value.isBlank()) return@forEachIndexed
+            if (sb.isNotEmpty()) sb.append('\n')
+            val line = "${('A' + index)}. $value"
+            val span = android.text.SpannableString(line)
+            if (index in answerKeys) {
+                span.setSpan(
+                    android.text.style.ForegroundColorSpan(highlightColor),
+                    0, line.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            } else {
+                span.setSpan(
+                    android.text.style.ForegroundColorSpan(normalColor),
+                    0, line.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+            sb.append(span)
+        }
+        return sb
     }
 
     fun removeAll() {

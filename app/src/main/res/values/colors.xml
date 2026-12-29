@@ -10,4 +10,7 @@
     <color name="green">#15803D</color>
     <color name="tab_unselected">#9AA3B2</color>
     <color name="divider">#E8EDF4</color>
+    <color name="overlay_text_main">#FFFFFF</color>
+    <color name="overlay_text_secondary">#D0D5DC</color>
+    <color name="overlay_highlight">#4ADE80</color>
 </resources>

@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private val dao by lazy { AppDatabase.get(this).questionDao() }
     private val bankDao by lazy { AppDatabase.get(this).questionBankDao() }
     private var questionCount = 0
+    private var enabledBankCount = 0
     private var refreshJob: kotlinx.coroutines.Job? = null
 
     // 三个页面容器
@@ -115,6 +116,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.buttonStartSearch).setOnClickListener {
             if (questionCount == 0) {
                 Toast.makeText(this, "请先在「题库」页导入题库", Toast.LENGTH_SHORT).show()
+            } else if (enabledBankCount == 0) {
+                Toast.makeText(this, "所有题库均未启用，请先在「题库」页启用题库", Toast.LENGTH_LONG).show()
             } else if (Settings.canDrawOverlays(this)) {
                 requestScreenCapture()
             } else {
@@ -136,6 +139,14 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.cardUpdate).setOnClickListener {
             openUrl("https://github.com/tamybackup/QuestionSearch/releases")
+        }
+        // 识别内容显示开关：读写 SharedPreferences，结果窗据此决定是否显示识别文字。
+        val switchShowRecognized = findViewById<SwitchMaterial>(R.id.switchShowRecognized)
+        switchShowRecognized.isChecked = getSharedPreferences("settings", MODE_PRIVATE)
+            .getBoolean("show_recognized_text", false)
+        switchShowRecognized.setOnCheckedChangeListener { _, checked ->
+            getSharedPreferences("settings", MODE_PRIVATE)
+                .edit().putBoolean("show_recognized_text", checked).apply()
         }
         // 版本日志：点击展开/收起详细更新内容
         val changelogDetail = findViewById<View>(R.id.changelogDetail)
@@ -162,10 +173,11 @@ class MainActivity : AppCompatActivity() {
     private fun refreshCount() {
         lifecycleScope.launch {
             questionCount = dao.count()
-            findViewById<TextView>(R.id.textQuestionCount).text = if (questionCount == 0) {
-                "首次使用请先导入题库"
-            } else {
-                "本地题库已有 $questionCount 道题"
+            enabledBankCount = bankDao.getEnabled().size
+            findViewById<TextView>(R.id.textQuestionCount).text = when {
+                questionCount == 0 -> "首次使用请先导入题库"
+                enabledBankCount == 0 -> "题库未启用，请到「题库」页启用后搜题"
+                else -> "本地题库已有 $questionCount 道题"
             }
         }
     }
@@ -175,6 +187,9 @@ class MainActivity : AppCompatActivity() {
     private fun switchTab(index: Int) {
         val pages = listOf(pageSearch, pageBank, pageAbout)
         pages.forEachIndexed { i, page -> page.visibility = if (i == index) View.VISIBLE else View.GONE }
+
+        // 切回搜题页时同步刷新题库启用状态提示。
+        if (index == 0) refreshCount()
 
         tabViews.forEachIndexed { i, (view, icon) ->
             val selected = i == index
@@ -271,6 +286,7 @@ class MainActivity : AppCompatActivity() {
                     lifecycleScope.launch {
                         bankDao.setEnabled(bank.id, checked)
                         refreshBanks()
+                        refreshCount()
                     }
                 }
                 item.findViewById<MaterialButton>(R.id.bankBackup).setOnClickListener {
@@ -357,6 +373,10 @@ class MainActivity : AppCompatActivity() {
     private fun showTextSearchDialog() {
         if (questionCount == 0) {
             Toast.makeText(this, "请先在「题库」页导入题库", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (enabledBankCount == 0) {
+            Toast.makeText(this, "所有题库均未启用，请先在「题库」页启用题库", Toast.LENGTH_LONG).show()
             return
         }
         if (!Settings.canDrawOverlays(this)) {

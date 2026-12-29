@@ -111,9 +111,16 @@ class SearchService : Service() {
                 windowManager,
                 onToggleSearch = { toggleSearching() },
                 onClose = { stopSelf() },
-                onTextQuery = { query -> onTextQuery(query) }
+                onTextQuery = { query -> onTextQuery(query) },
+                onPauseResume = { togglePause() }
             )
         }
+    }
+
+    /** 菜单里的「暂停/继续」：在识屏模式下切换搜索状态。 */
+    private fun togglePause() {
+        if (!screenMode) return
+        if (searching) pauseSearching("已暂停，点击「继续」恢复识别") else startSearching()
     }
 
     private fun onTextQuery(query: String) {
@@ -205,9 +212,10 @@ class SearchService : Service() {
             overlay?.showTextSearchPanel()
             return
         }
-        // 识屏模式：若结果窗被最小化，先恢复显示。
+        // 识屏模式：圆形按钮只在结果窗最小化后显示，点击即恢复结果窗。
+        // 若尚未开始搜索则启动；若已在搜索中则保持（避免误触发暂停清空结果）。
         overlay?.restorePanel()
-        if (searching) pauseSearching("已暂停，点击继续搜题") else startSearching()
+        if (!searching) startSearching()
     }
 
     private fun startSearching() {

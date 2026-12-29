@@ -134,7 +134,10 @@ class ImportActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.textPreviewTitle).text = "题目预览（共 ${preview.questions.size} 道有效题）"
         preview.questions.take(10).forEachIndexed { index, question ->
             val item = layoutInflater.inflate(R.layout.item_result, previewContainer, false)
-            item.findViewById<TextView>(R.id.textResultNumber).text = "${index + 1} · ${question.questionType}"
+            item.findViewById<TextView>(R.id.textResultNumber).apply {
+                visibility = android.view.View.VISIBLE
+                text = "${index + 1} · ${question.questionType}"
+            }
             item.findViewById<TextView>(R.id.textAnswer).text = "答案：${question.answer}"
             item.findViewById<TextView>(R.id.textResultQuestion).text = question.question
             item.findViewById<TextView>(R.id.textResultOptions).text = question.optionsText()

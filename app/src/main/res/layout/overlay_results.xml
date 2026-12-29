@@ -3,7 +3,7 @@
     android:id="@+id/resultRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/rounded_white"
+    android:background="@drawable/rounded_gray"
     android:elevation="16dp">
 
     <LinearLayout
@@ -38,36 +38,67 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="正在识别…"
-                android:textColor="@color/text_main"
+                android:textColor="@color/overlay_text_main"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
             <Button
-                android:id="@+id/buttonMinimize"
+                android:id="@+id/buttonMenu"
                 android:layout_width="wrap_content"
                 android:layout_height="42dp"
                 android:minWidth="0dp"
-                android:text="最小化"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+                android:text="≡"
+                android:textColor="@color/overlay_text_main"
+                android:textSize="20sp" />
+        </LinearLayout>
+
+        <!-- 菜单面板：点击「≡」展开，包含 暂停/继续、最小化、退出，横向排列保证完整显示 -->
+        <LinearLayout
+            android:id="@+id/menuPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <Button
-                android:id="@+id/buttonPause"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
+                android:id="@+id/buttonPauseResume"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
                 android:minWidth="0dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:text="暂停"
-                android:textColor="@color/blue"
-                android:textSize="12sp" />
+                android:textColor="@color/overlay_text_main"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/buttonMinimize"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:minWidth="0dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:text="最小化"
+                android:textColor="@color/overlay_text_main"
+                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/buttonClose"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
                 android:minWidth="0dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:text="退出"
-                android:textColor="#B91C1C"
-                android:textSize="12sp" />
+                android:textColor="#FF8B8B"
+                android:textSize="13sp" />
         </LinearLayout>
 
     <LinearLayout
@@ -79,8 +110,8 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="透明度"
-            android:textColor="@color/text_secondary"
+            android:text="窗口透明"
+            android:textColor="@color/overlay_text_secondary"
             android:textSize="11sp" />
 
         <SeekBar
@@ -99,8 +130,9 @@
         android:ellipsize="end"
         android:maxLines="2"
         android:text="请将题目完整显示在屏幕中"
-        android:textColor="@color/text_secondary"
-        android:textSize="11sp" />
+        android:textColor="@color/overlay_text_secondary"
+        android:textSize="11sp"
+        android:visibility="gone" />
 
     <EditText
         android:id="@+id/inputTextSearch"
@@ -114,7 +146,7 @@
         android:minHeight="48dp"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
-        android:textColor="@color/text_main"
+        android:textColor="@color/overlay_text_main"
         android:textSize="14sp"
         android:visibility="gone" />
 
@@ -138,7 +170,7 @@
                     android:layout_height="wrap_content"
                     android:padding="18dp"
                     android:text="识别后将在本地题库中查找答案"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="@color/overlay_text_secondary"
                     android:textSize="14sp" />
 
                 <LinearLayout
